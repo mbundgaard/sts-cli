@@ -45,6 +45,35 @@ test('catalog fails closed on version mismatch or unpublished notes', async t =>
   await writeFile(path.join(root, 'CHANGELOG.md'), '## Unreleased\n\n### Added\n- Not published\n\n## 1.2.3 - 2026-01-01\n');
   await assert.rejects(exportCatalog(root, out, release), /unreleased/);
 });
+const released = '## 1.2.3 - 2026-01-01\n\n- Public release\n';
+// Regression for 0.6.0: its "- None." placeholder was rejected as unpublished notes.
+for (const [label, section] of [
+  ['no Unreleased heading', ''],
+  ['an empty Unreleased section', '## Unreleased\n\n'],
+  ['a blank-lines-only Unreleased section', '## Unreleased\n\n\n  \n'],
+  ['the "- None." placeholder', '## Unreleased\n\n- None.\n\n'],
+  ['the "- None." placeholder with CRLF line endings', '## Unreleased\r\n\r\n- None.\r\n\r\n'],
+]) test(`catalog accepts ${label}`, async t => {
+  const { root, out } = await fixture(t);
+  await writeFile(path.join(root, 'CHANGELOG.md'), `# Changelog\n\n${section}${released}`);
+  await exportCatalog(root, out, release);
+  assert.ok((await readFile(path.join(out, 'CHANGELOG.md'), 'utf8')).includes('- Public release'));
+});
+for (const [label, notes] of [
+  ['a real note', '- Not published\n'],
+  ['a note after the placeholder', '- None.\n- Not published\n'],
+  ['a note before the placeholder', '- Not published\n- None.\n'],
+  ['a subsection after the placeholder', '- None.\n\n### Added\n\n- Not published\n'],
+  ['a repeated placeholder', '- None.\n- None.\n'],
+  ['a placeholder with trailing text', '- None. Except this.\n'],
+  ['a differently spelled placeholder', '- none\n'],
+  ['plain text', 'Nothing yet.\n'],
+]) test(`catalog rejects an Unreleased section with ${label}`, async t => {
+  const { root, out } = await fixture(t);
+  await writeFile(path.join(root, 'CHANGELOG.md'), `# Changelog\n\n## Unreleased\n\n${notes}\n${released}`);
+  await assert.rejects(exportCatalog(root, out, release), /unreleased/);
+  await assert.rejects(readdir(out), { code: 'ENOENT' }); // Nothing is written before the check.
+});
 test('only explicitly listed screenshots are copied; path traversal is rejected', async t => {
   const { root, out, tool } = await fixture(t);
   tool.screenshots = ['01-example.png'];

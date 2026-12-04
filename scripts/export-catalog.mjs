@@ -32,8 +32,11 @@ export async function exportCatalog(root, output, release) {
   if (frame.distribution?.type !== 'npm' || frame.distribution.package !== pkg.name || !Array.isArray(frame.screenshots)) throw new Error('Invalid catalog metadata');
   const changelog = await readFile(await safeSource(root, 'CHANGELOG.md'), 'utf8');
   if (!changelog.split('\n').some(line => line.startsWith(`## ${release.version} - `) && / - \d{4}-\d{2}-\d{2}$/.test(line))) throw new Error('Changelog does not identify this release');
+  // An Unreleased section may be empty or hold exactly the "- None." placeholder.
+  // Anything else, including notes next to the placeholder, is unpublished text.
   const unreleased = changelog.split(/^## /m).find(section => /^Unreleased\s*\n/.test(section));
-  if (unreleased && unreleased.slice(unreleased.indexOf('\n') + 1).trim()) throw new Error('Cannot export unreleased notes as published documentation');
+  const pending = unreleased ? unreleased.slice(unreleased.indexOf('\n') + 1).trim() : '';
+  if (pending && pending !== '- None.') throw new Error('Cannot export unreleased notes as published documentation');
   const screenshots = [];
   for (const file of frame.screenshots) {
     if (typeof file !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9._-]*\.(png|jpe?g|gif|webp|avif)$/i.test(file)) throw new Error('Screenshot must be an explicitly listed safe image filename');

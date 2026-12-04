@@ -6,6 +6,18 @@ Notable changes are documented here. Versions follow [Semantic Versioning](https
 
 - None.
 
+## 0.6.1 - 2026-12-04
+
+- Fix catalog export for releases whose changelog keeps an `Unreleased` section with
+  the `- None.` placeholder. The 0.6.0 exporter treated the placeholder as unpublished
+  notes, so MunerisTools catalog synchronization failed for 0.6.0. An empty section and
+  the exact placeholder are now accepted; any other text is still rejected, including
+  notes next to the placeholder.
+- Add a release gate: `scripts/release-check.mjs` and the test suite now run the real
+  catalog exporter on the repository tree for the version being released, and fail if
+  it throws.
+- No change to CLI commands, authentication, requests or responses.
+
 ## 0.6.0 - 2026-10-14
 
 - Align authentication safety with BI/CC using local implementations only: verified

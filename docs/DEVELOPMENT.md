@@ -160,10 +160,13 @@ Release steps:
 
 1. Bump `package.json` and `package-lock.json` to a new stable version, update the
    changelog, test, and push the reviewed changes. Version `0.3.0` is already published.
+   Before tagging, run the release gate locally with the intended tag, for example
+   `STS_RELEASE_TAG=v1.2.3 node scripts/release-check.mjs`. It contacts the npm registry.
 2. Create a tag `v<version>` on that reviewed commit and publish its GitHub release.
 3. The workflow validates the tagged source on Windows/macOS/Linux with Node 22/24,
-   checks that the tag matches both package version fields in the lockfile, and refuses
-   a version already present on npm. Registry errors fail closed.
+   checks that the tag matches both package version fields in the lockfile, runs the
+   real catalog exporter on the tagged tree, and refuses a version already present on
+   npm. Registry errors fail closed.
 4. It builds and package-tests the publishing checkout, packs it, and publishes the
    archive with provenance using short-lived OIDC authentication.
 5. Verify registry metadata and a clean registry install. If a publish outcome is
@@ -202,6 +205,15 @@ The `0.3.0` tag predates the exporter and is deliberately skipped. Its npm catal
 entry was bootstrapped from the verified published release commit, not from main.
 The next release containing this wiring resumes automated catalog updates; its
 changelog must have a matching version heading and no unpublished notes under `Unreleased`.
+The `Unreleased` section may be absent, empty, or hold exactly the `- None.` placeholder.
+
+Because the site runs the exporter from the release tag, an export failure cannot be
+fixed on main: it blocks synchronization until another release is published. The `0.6.0`
+exporter rejected its own `- None.` placeholder this way; `0.6.1` fixed it. Two checks
+now run the real exporter on the real tree for the package version: the test
+`this repository exports as a catalog release for its package version` (skipped only
+while real notes are pending under `Unreleased`) and `scripts/release-check.mjs`, which
+has no such exception and runs before `npm publish`.
 The npm version remains authoritative while the site PR awaits review.
 
 For optional images, add reviewed public PNG/JPEG/GIF/WebP/AVIF files under
