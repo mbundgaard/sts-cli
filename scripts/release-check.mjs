@@ -15,10 +15,11 @@ export function validateRelease(tag, pkg, lock) {
   return `muneris-sts-cli-${pkg.version}.tgz`;
 }
 
-// After publication, MunerisTools checks out the release tag and runs that tag's own
-// exporter. A tree that cannot be exported therefore blocks catalog synchronization
-// until another release is published. Run the real exporter on the real tree for the
-// version being released, into a throwaway directory, and fail the release if it throws.
+// After npm publication, publish-catalog.yml runs the release tag's own exporter and
+// commits the result to MunerisTools. A tree that cannot be exported would leave the
+// site without this release until another one is published. Run the real exporter on
+// the real tree for the version being released, into a throwaway directory, and fail
+// the release if it throws.
 export async function validateCatalogExport(root, pkg, sourceCommit, date = new Date().toISOString().slice(0, 10)) {
   const temp = await mkdtemp(path.join(tmpdir(), 'sts-release-check-'));
   try {

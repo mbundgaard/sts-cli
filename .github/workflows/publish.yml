@@ -66,3 +66,14 @@ jobs:
         env:
           ARCHIVE: ${{ steps.release.outputs.archive }}
         run: npm publish "./$ARCHIVE" --access public --provenance --ignore-scripts
+
+  # Runs only after npm publication succeeded. A failure here leaves the npm release
+  # intact; re-run this job, or run "Publish catalog to MunerisTools" for the tag.
+  catalog:
+    name: Publish catalog to MunerisTools
+    needs: publish
+    uses: ./.github/workflows/publish-catalog.yml
+    with:
+      tag: ${{ github.event.release.tag_name }}
+    secrets:
+      MUNERISTOOLS_DEPLOY_KEY: ${{ secrets.MUNERISTOOLS_DEPLOY_KEY }}

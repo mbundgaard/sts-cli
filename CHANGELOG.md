@@ -4,7 +4,8 @@ Notable changes are documented here. Versions follow [Semantic Versioning](https
 
 ## Unreleased
 
-- None.
+- Publish the catalog bundle to the Muneris tools site as the last step of a release,
+  replacing the site's hourly pull of this repository. No change to the CLI itself.
 
 ## 0.6.1 - 2026-12-04
 

@@ -1,0 +1,109 @@
+name: Publish catalog to MunerisTools
+
+# Commits this release's catalog bundle to site/tools/sts-cli/ in mbundgaard/MunerisTools.
+# That push triggers the site's Pages deployment. publish.yml calls this after npm
+# publication; it can also be run manually for an existing release tag.
+#
+# Requires the repository secret MUNERISTOOLS_DEPLOY_KEY: the private half of a
+# write-enabled deploy key on mbundgaard/MunerisTools.
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: Published release tag, for example v1.2.3
+        required: true
+        type: string
+    secrets:
+      MUNERISTOOLS_DEPLOY_KEY:
+        required: false
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published release tag, for example v1.2.3
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: catalog-publish
+  cancel-in-progress: false
+
+jobs:
+  catalog:
+    name: Publish catalog bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      STS_RELEASE_TAG: ${{ inputs.tag }}
+    steps:
+      - name: Check the tag format
+        run: |
+          if ! printf '%s' "$STS_RELEASE_TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::Expected a stable release tag such as v1.2.3"
+            exit 1
+          fi
+      # Tooling comes from the ref this workflow runs on; content comes from the tag.
+      - name: Check out the publishing tooling
+        uses: actions/checkout@v4
+        with:
+          path: tooling
+          persist-credentials: false
+      - name: Check out the release tag
+        uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          path: source
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Clone MunerisTools with the deploy key
+        env:
+          DEPLOY_KEY: ${{ secrets.MUNERISTOOLS_DEPLOY_KEY }}
+        run: |
+          if [ -z "$DEPLOY_KEY" ]; then
+            echo "::error::Repository secret MUNERISTOOLS_DEPLOY_KEY is missing; see docs/DEVELOPMENT.md"
+            exit 1
+          fi
+          umask 077
+          printf '%s\n' "$DEPLOY_KEY" > "$RUNNER_TEMP/deploy_key"
+          # GitHub's published SSH host key (https://api.github.com/meta). Checking stays strict.
+          echo 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > "$RUNNER_TEMP/known_hosts"
+          ssh="ssh -i $RUNNER_TEMP/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$RUNNER_TEMP/known_hosts"
+          echo "GIT_SSH_COMMAND=$ssh" >> "$GITHUB_ENV"
+          GIT_SSH_COMMAND="$ssh" git clone --depth 1 --branch main git@github.com:mbundgaard/MunerisTools.git "$RUNNER_TEMP/MunerisTools"
+      - name: Verify the release and export its catalog bundle
+        id: export
+        env:
+          STS_SOURCE_DIR: ${{ github.workspace }}/source
+          MUNERISTOOLS_DIR: ${{ runner.temp }}/MunerisTools
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node tooling/scripts/publish-catalog.mjs
+      - name: Commit and push site/tools/sts-cli
+        env:
+          VERSION: ${{ steps.export.outputs.version }}
+        working-directory: ${{ runner.temp }}/MunerisTools
+        run: |
+          git add --all site/tools/sts-cli
+          if [ -n "$(git status --porcelain -- . ':(exclude)site/tools/sts-cli')" ]; then
+            echo "::error::Unexpected changes outside site/tools/sts-cli"
+            exit 1
+          fi
+          if git diff --cached --quiet; then
+            echo "The site already has this bundle; nothing to publish."
+            exit 0
+          fi
+          git config user.name 'muneris-ci'
+          git config user.email 'ci@muneris.dk'
+          git commit --quiet -m "site: publish sts-cli v$VERSION"
+          for attempt in 1 2 3; do
+            if git push origin HEAD:main; then exit 0; fi
+            git pull --rebase origin main
+          done
+          echo "::error::Could not push to MunerisTools"
+          exit 1
+      - name: Remove the deploy key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/deploy_key"

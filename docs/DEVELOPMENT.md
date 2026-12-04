@@ -169,7 +169,8 @@ Release steps:
    npm. Registry errors fail closed.
 4. It builds and package-tests the publishing checkout, packs it, and publishes the
    archive with provenance using short-lived OIDC authentication.
-5. Verify registry metadata and a clean registry install. If a publish outcome is
+5. It then publishes the catalog bundle to the tools site (see below).
+6. Verify registry metadata and a clean registry install. If a publish outcome is
    uncertain, inspect the registry before re-running anything. Never blindly retry.
 
 Prereleases are deliberately skipped. Published versions are immutable. To release
@@ -178,7 +179,7 @@ Protect release tags and restrict who can publish GitHub releases. A matching wo
 file must exist in the tagged commit. Trusted publishing was verified for `0.3.0`;
 local tests alone do not establish that a subsequent remote publication succeeded.
 
-### MunerisTools catalog synchronization
+### MunerisTools catalog publishing
 
 STS owns its public content. `catalog/tool.json` supplies catalog-only metadata;
 `scripts/export-catalog.mjs` exports a fixed allowlist of README, changelog and guides
@@ -188,33 +189,46 @@ repository and are not separate catalog tabs. Relative documentation
 links are anchored to the matching release commit. No duplicate documentation tree is
 maintained, and none of these development scripts/catalog inputs enter the npm package.
 
-MunerisTools' generic `sync-providers.yml` runs hourly or manually and invokes our
-registered `scripts/sync-catalog.mjs` from main. All STS-specific release logic is here:
-we read npm's stable `latest`, require the matching published GitHub release, check out
-that exact tag and run its exporter into a new output directory. We verify npm `gitHead`
-when provided, record the resolved commit and reject downgrades/moved recorded tags.
-Main supplies orchestration code, never unpublished CLI documentation. The generic
-consumer validates/transports our bundle and opens a reviewed catalog PR; merge triggers
-Pages deployment. No STS/npm logic or STS-specific tests belong in the site renderer.
+The tools site (https://tools.muneris.cloud/) is built from `site/tools/<slug>/` in
+`mbundgaard/MunerisTools`. Each tool publishes its own folder; the site does not poll
+for releases. For STS the last job of `publish.yml` does this, after npm publication
+has succeeded, by calling `.github/workflows/publish-catalog.yml` with the release tag:
+
+1. Check out the release tag, and separately the publishing tooling.
+2. `scripts/publish-catalog.mjs` checks that the tag is `v<package version>`, that it
+   has a published GitHub release (not a draft or prerelease) and that the version is
+   on npm. The registry can lag a publish by a few minutes, so that check retries.
+3. It runs the tag's own exporter and replaces `site/tools/sts-cli/` in a MunerisTools
+   clone. It refuses to replace a newer catalog version with an older one.
+4. The workflow commits as `muneris-ci` with `site: publish sts-cli v<version>` and
+   pushes to MunerisTools `main`. That push triggers the site's Pages deployment.
+   Nothing is committed when the site already has the same bundle.
+
+A catalog failure does not undo the npm release. Fix the cause, then re-run the failed
+job, or run **Publish catalog to MunerisTools > Run workflow** with the tag
+(`gh workflow run publish-catalog.yml -f tag=v1.2.3`). Running it again for the
+current version is safe. A manual run takes its tooling from the branch it is started
+on and its content from the tag.
+
+The workflow needs the repository secret `MUNERISTOOLS_DEPLOY_KEY`: the private half of
+an SSH deploy key (ed25519, no passphrase) whose public half is a write-enabled deploy
+key named `sts-cli catalog publish` on MunerisTools. The key can write to that
+repository only and does not expire. To rotate it, add a new deploy key there, update
+the secret here, then delete the old key. It is never passed to the exporter.
 
 Our exporter supplies the exact install command, button labels/URLs and agent guidance.
 The site merely renders `release.json.actions` (command text or HTTPS link). It does not
 construct npm commands, infer versions or decide which STS docs to display.
 
-The `0.3.0` tag predates the exporter and is deliberately skipped. Its npm catalog
-entry was bootstrapped from the verified published release commit, not from main.
-The next release containing this wiring resumes automated catalog updates; its
-changelog must have a matching version heading and no unpublished notes under `Unreleased`.
-The `Unreleased` section may be absent, empty, or hold exactly the `- None.` placeholder.
-
-Because the site runs the exporter from the release tag, an export failure cannot be
-fixed on main: it blocks synchronization until another release is published. The `0.6.0`
-exporter rejected its own `- None.` placeholder this way; `0.6.1` fixed it. Two checks
-now run the real exporter on the real tree for the package version: the test
+The exporter runs from the release tag, so an export failure cannot be fixed on main:
+the site stays without that release until another one is published. The `0.6.0`
+exporter rejected its own `- None.` placeholder this way; `0.6.1` fixed it. A release's
+changelog must have a matching version heading, and its `Unreleased` section may be
+absent, empty, or hold exactly the `- None.` placeholder. Two checks run the real
+exporter on the real tree for the package version: the test
 `this repository exports as a catalog release for its package version` (skipped only
 while real notes are pending under `Unreleased`) and `scripts/release-check.mjs`, which
 has no such exception and runs before `npm publish`.
-The npm version remains authoritative while the site PR awaits review.
 
 For optional images, add reviewed public PNG/JPEG/GIF/WebP/AVIF files under
 `catalog/screenshots/` and list their filenames in `catalog/tool.json`'s `screenshots`
@@ -223,11 +237,9 @@ tenant/customer data and private paths. No screenshots are currently listed.
 Private references, token state, logs, arbitrary repo files and old website screenshots
 are not copied. Symlinks and traversing image paths are rejected.
 
-MunerisTools needs GitHub Actions permission to create pull requests (repository
-Settings > Actions > General > Workflow permissions). Its own `GITHUB_TOKEN` is used;
-no cross-repository PAT or new secret is needed. Scheduled workflows can be delayed
-or disabled after inactivity; use **Sync provider catalogs > Run workflow** to
-check explicitly. This is reviewed publication, not automatic installation or release.
+Until `0.6.1`, MunerisTools pulled this content with an hourly workflow that ran
+`scripts/sync-catalog.mjs` from main and opened a pull request. That workflow and
+script have been removed.
 
 ### Manual fallback
 
