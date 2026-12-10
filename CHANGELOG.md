@@ -4,6 +4,13 @@ Notable changes are documented here. Versions follow [Semantic Versioning](https
 
 ## Unreleased
 
+- None.
+
+## 0.6.3 - 2026-12-10
+
+Documentation and tests only: clearer guidance for agents on the login password, and a
+test for the rule that the organization comes from the client ID. No change to behaviour.
+
 - Login help and guides now tell agents plainly how the password is used: once, for the
   login; sts renews tokens itself, a temporary password is fine, and there is nothing
   to warn about. Warning-only sentences were removed. No change to behaviour.
