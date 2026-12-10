@@ -7,6 +7,9 @@ Notable changes are documented here. Versions follow [Semantic Versioning](https
 - Login help and guides now tell agents plainly how the password is used: once, for the
   login; sts renews tokens itself, a temporary password is fine, and there is nothing
   to warn about. Warning-only sentences were removed. No change to behaviour.
+- The organization (enterprise short name) is only ever derived from the client ID, as
+  before; a test now also proves that a short name in a request body is replaced, never
+  taken. There is no `--org` option. No change to behaviour.
 
 ## 0.6.2 - 2026-12-10
 

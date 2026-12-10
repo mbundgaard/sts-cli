@@ -27,7 +27,7 @@ Configuration prepares the next login without replacing saved companies, changin
 
 STS, BI and CC implement the same safety rules locally, without a shared package or
 cross-repository dependency. STS retains access tokens, environment presets and its
-client-ID-derived organization; BI/CC retain ID tokens and explicit organizations.
+client-ID-derived organization; BI/CC retain ID tokens.
 
 - IDM requires HTTPS with certificate verification; HTTP is only for loopback tests.
   No redirect following, TLS bypass or automatic retries. Local STS data transport

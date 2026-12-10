@@ -87,3 +87,8 @@ test('delete creates no body and encodes reference as one path segment', () => {
   assert.equal(req.method, 'DELETE'); assert.equal(req.body, undefined);
   assert.equal(new URL(req.url).pathname, '/api/v1/checks/some%2Fref');
 });
+test('a short name in a request body is not taken: the configured one, from the client ID, replaces it', () => {
+  const req = buildCheckWrite('calculate', undefined, state, options, { header: { orgShortName: 'user-supplied-org' }, menuItems: [] });
+  assert.equal(JSON.parse(req.body).header.orgShortName, 'example-org');
+  assert.doesNotMatch(req.body, /user-supplied-org/);
+});
