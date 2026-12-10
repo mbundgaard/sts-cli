@@ -34,6 +34,10 @@ client-ID-derived organization; BI/CC retain ID tokens and explicit organization
   remains a separate policy; it does not permit plaintext remote authentication.
 - Authorization accepts 2xx or 302/303; sign-in, token exchange and refresh require 2xx.
   Only Oracle-supplied cookies are retained, without rewriting client-ID padding.
+  A cookie scoped to a domain the responding host does not belong to is dropped, as a
+  browser does (seen: a load-balancer route cookie for another Oracle domain on the
+  MTE2 login service); it is never stored or sent, and stderr counts it without its
+  contents. Any other cookie error is fatal.
 - Sign-in must not report failure. The callback must be `apiaccount://callback`
   (optional trailing slash), without credentials, port, fragment or extra path,
   and with exactly one nonblank authorization code. It is never navigated.

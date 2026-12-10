@@ -4,6 +4,12 @@ Notable changes are documented here. Versions follow [Semantic Versioning](https
 
 ## Unreleased
 
+- Fix login against Oracle login services that send a cookie for a domain the host does
+  not belong to. The MTE2 login service sends a load-balancer route cookie
+  (`X-Oracle-BMC-LBS-Route`) scoped to another Oracle domain, and `sts auth login`
+  stopped with "IDM returned an invalid cookie". Such a cookie is now ignored, as a browser
+  does: it is never stored or sent, and stderr counts it without its contents. Every other
+  cookie error stays fatal.
 - Publish the catalog bundle to the Muneris tools site as the last step of a release,
   replacing the site's hourly pull of this repository. No change to the CLI itself.
 

@@ -161,6 +161,7 @@ for (const suppliedCookies of [false, true]) test(`login uses cookies, PKCE and 
       assert.equal(url.searchParams.get('client_id'), testClientId);
       challenge = url.searchParams.get('code_challenge');
       res.setHeader('Set-Cookie', [
+        'lb-route=synthetic-route; Domain=other.example; Path=/; Secure; HttpOnly', // Foreign domain: dropped, like a browser.
         'session=test-session; Path=/',
         ...(suppliedCookies ? [`client_id=${testClientId}; Path=/; HttpOnly`, 'redirect_uri=apiaccount://callback; Path=/'] : []),
       ]);
@@ -170,6 +171,7 @@ for (const suppliedCookies of [false, true]) test(`login uses cookies, PKCE and 
     const form = new URLSearchParams(Buffer.concat(chunks).toString());
     if (url.pathname.endsWith('/signin')) {
       assert.match(req.headers.cookie, /session=test-session/);
+      assert.ok(!req.headers.cookie.includes('lb-route'));
       const cookies = req.headers.cookie.split('; ').filter(cookie => cookie.startsWith('client_id='));
       assert.deepEqual(cookies, suppliedCookies ? ['client_id=' + testClientId] : []);
       if (suppliedCookies) assert.ok(req.headers.cookie.includes('redirect_uri=apiaccount://callback'));
@@ -188,6 +190,16 @@ for (const suppliedCookies of [false, true]) test(`login uses cookies, PKCE and 
   assert.equal((await s.store.load()).tokens.refreshToken, 'login-refresh');
   assert.doesNotMatch(result.stdout.toString() + result.stderr, /mock-password/);
   assert.doesNotMatch(await readFile(s.store.file, 'utf8'), /mock-password/);
+  assert.match(result.stderr, /\[auth authorize\] Ignored 1 cookie\(s\) scoped to a foreign domain; contents withheld/);
+  assert.doesNotMatch(result.stdout.toString() + result.stderr, /synthetic-route/);
+});
+for (const [label, cookie] of [['unparsable', '=; Path=/'], ['public-suffix', 'session=synthetic-session; Domain=127.0.0.1; Path=/']]) test(`an ${label} cookie from IDM stays fatal; nothing more is sent`, async t => {
+  let calls = 0;
+  const s = await setup(t, (_, res) => { calls++; res.writeHead(303, { Location: '/must-not-follow', 'Set-Cookie': [cookie] }); res.end('Authorize'); });
+  await s.store.mutate(async state => { delete state.tokens; });
+  const result = await s.run(['auth', 'login', '--password', 'mock-password']);
+  assert.equal(result.code, 9); assert.equal(calls, 1);
+  assert.match(result.stderr, /IDM returned an invalid cookie; cookie contents withheld/); assert.doesNotMatch(result.stderr, /synthetic-session/);
 });
 test('login help supports authorized password arguments and explains token reuse', async t => {
   const s = await setup(t, () => { throw new Error('Help must remain local'); });

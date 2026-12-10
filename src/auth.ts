@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { CookieJar } from 'tough-cookie';
+import { Cookie, CookieJar, domainMatch } from 'tough-cookie';
 import { request, type HttpResponse } from './transport.js';
 import { CliError, Exit } from './output.js';
 import { baseUrl, type AuthConfig, type TokenSet } from './state.js';
@@ -38,10 +38,21 @@ export class AuthClient {
     } catch {
       throw new CliError(Exit.network, `IDM ${stage} request failed; outcome may be uncertain`, 'No retry was made. Check connectivity/TLS and saved state before repeating authentication.');
     }
+    let foreign = 0;
     try {
-      for (const value of response.headers['set-cookie'] ?? []) await this.cookies.setCookie(value, url);
+      const host = new URL(url).hostname;
+      for (const value of response.headers['set-cookie'] ?? []) {
+        // A host may not set a cookie for a domain it does not belong to (RFC 6265 5.3).
+        // Like a browser, drop such a cookie: it is never stored or sent. Observed: a
+        // load-balancer route cookie for another Oracle domain on the MTE2 login service.
+        // Every other cookie failure remains fatal.
+        const domain = Cookie.parse(value)?.domain;
+        if (domain && !domainMatch(host, domain)) { foreign++; continue; }
+        await this.cookies.setCookie(value, url);
+      }
     } catch { throw new CliError(Exit.auth, 'IDM returned an invalid cookie; cookie contents withheld'); }
     if (!this.quiet) process.stderr.write(`[auth ${stage}] HTTP ${response.status}\n`);
+    if (foreign && !this.quiet) process.stderr.write(`[auth ${stage}] Ignored ${foreign} cookie(s) scoped to a foreign domain; contents withheld\n`);
     const success = response.status >= 200 && response.status < 300;
     const authorizeRedirect = stage === 'authorize' && [302, 303].includes(response.status);
     if (!success && !authorizeRedirect) {
