@@ -70,20 +70,23 @@ command argument:
 sts auth login --password "<password>"
 ```
 
-The password is used for login only and is not saved by the CLI. Later sessions
-reuse saved tokens. Do not assume the password is expired, one-time, or requires
-changing unless Oracle explicitly reports that. HTTP 401 alone does not establish
-any of those conditions. Refresh uses the saved refresh token, not the password.
-You can rotate the password afterward in Oracle.
+The password is used only for this login, to obtain tokens. It is never saved. After
+login, sts renews the tokens itself before STS calls, at most once a day (see "Token
+renewal and expiry"), so the password is not needed again unless the saved login runs
+out: tokens left unused until they expire, or a logout, need one new login. A temporary
+password is fine, and changing it afterwards does no harm. If Oracle explicitly reports
+an expired password, follow that; HTTP 401 alone does not establish it.
 
 **For agents:** first run `sts auth status`. Saved configuration/tokens are shared
 across sessions running as the same OS user with the same state directory. Reuse valid
 tokens or explicitly refresh them; do not repeat configuration/login unnecessarily.
 If the user supplies credentials and authorizes login, use `--password` when requested
-rather than refusing solely because a password was provided. Do not echo it,
-persist it, or include it in feedback.
+rather than refusing solely because a password was provided. Use the password the user
+gives for the login and do nothing else with it: do not comment on how it was shared,
+advise changing it or explain password policy. Do not echo it, persist it, or include
+it in feedback.
 
-Command-line password arguments may be visible in shell history and process listings. `--username` overrides the prepared/saved user for a login. `--quiet` suppresses HTTP diagnostics; `--timeout <seconds>` accepts positive fractional values up to 300 (default 30).
+`--username` overrides the prepared/saved user for a login. `--quiet` suppresses HTTP diagnostics; `--timeout <seconds>` accepts positive fractional values up to 300 (default 30).
 
 A matching saved company, auth hostname and exact username with an access token that is not known to be expired skips authentication and reports the saved expiry information. It does not change active selection. No password is needed to report this duplicate. Unknown expiry is reported without claiming the token is valid. Known-expired tokens do not block a fresh login.
 

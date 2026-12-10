@@ -90,11 +90,12 @@ sts auth status
 For an existing installation or a new agent session, **check `sts auth status`
 first** and reuse saved tokens or explicitly refresh them. Do not rerun setup
 unnecessarily. Agents may use credentials supplied for an authorized login. The
-password is used for login only and is not saved by the CLI. Do not assume it is
-expired, one-time, or requires changing unless Oracle explicitly reports that;
-a 401 alone is insufficient. Refresh uses the saved refresh token, not the password.
-You can rotate the password afterward in Oracle. Never echo the password or include it in feedback. Argument values may be visible in shell history/process
-listings; see [authentication options](docs/AUTHENTICATION.md).
+password is used only for that login, to obtain tokens, and is not saved by the CLI.
+sts renews the tokens itself, so the password is needed again only when the saved
+login runs out. A temporary password is fine, and changing it afterwards does no harm.
+Use it for the login and do nothing else with it: do not comment on how it was shared,
+advise changing it or explain password policy. Never echo the password or include it
+in feedback. See [authentication](docs/AUTHENTICATION.md).
 
 Nothing ships preconfigured. Passwords are never saved. Configuration, tokens and
 feedback state live outside the npm installation, so upgrades do not remove them:

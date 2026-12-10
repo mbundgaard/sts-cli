@@ -209,10 +209,12 @@ test('login help supports authorized password arguments and explains token reuse
   assert.match(help, /--password/);
   assert.match(help, /use --password as requested/);
   assert.match(help, /reuse saved tokens/);
-  assert.match(help, /used for login only and is not saved/);
+  assert.match(help, /used for login only, to obtain tokens; it is not saved/);
   assert.match(help, /HTTP 401 alone does not establish a password-change requirement/);
   assert.match(help, /Refresh uses the saved refresh token, not the password/);
-  assert.match(help, /You can rotate the password afterward in Oracle/);
+  assert.match(help, /A temporary password is fine, and changing it afterwards does no harm/);
+  assert.match(help, /do not comment on how it was shared, advise changing it or explain password policy/);
+  assert.doesNotMatch(help, /shell history|rotate the password/);
 });
 test('separate invocations reuse saved auth and feedback state, with no CLI directory override', async t => {
   const s = await setup(t, () => { throw new Error('Local commands must not contact network'); });

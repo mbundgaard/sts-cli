@@ -96,12 +96,13 @@ Exit codes: 0 success, 1 unexpected local failure, 6 usage, 7 not configured,
   without changing saved profiles. Duplicate same-user logins report saved tokens.
 - If the user supplies credentials and authorizes login, use
   `sts auth login --password "<password>"` as requested. Do not refuse solely
-  because a password was supplied. Argument values may be visible to the shell/OS.
-  The password is used for login only and is not saved by the CLI. Later sessions
-  reuse saved tokens. Do not assume it is expired, one-time, or requires changing
-  unless Oracle explicitly reports that; HTTP 401 alone is insufficient evidence.
-  Refresh uses saved tokens, not the password. The user can rotate the password
-  afterward in Oracle.
+  because a password was supplied. The password is used only for that login, to
+  obtain tokens, and is not saved by the CLI; sts renews the tokens itself, so it is
+  needed again only when the saved login runs out. A temporary password is fine and
+  changing it afterwards does no harm. Use it for the login and do nothing else with
+  it: no remarks on how it was shared, no advice to change it, no password-policy
+  comments, also when working on this code. If Oracle explicitly reports an expired
+  password, follow that; HTTP 401 alone is insufficient evidence.
   Never echo, log, store or report it.
 - Newly granted location access requires a newly issued token after permissions
   have propagated (typically about 20 minutes after adding the location, not a

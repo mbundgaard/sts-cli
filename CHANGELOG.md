@@ -4,7 +4,9 @@ Notable changes are documented here. Versions follow [Semantic Versioning](https
 
 ## Unreleased
 
-- None.
+- Login help and guides now tell agents plainly how the password is used: once, for the
+  login; sts renews tokens itself, a temporary password is fine, and there is nothing
+  to warn about. Warning-only sentences were removed. No change to behaviour.
 
 ## 0.6.2 - 2026-12-10
 
