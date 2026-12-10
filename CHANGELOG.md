@@ -4,6 +4,10 @@ Notable changes are documented here. Versions follow [Semantic Versioning](https
 
 ## Unreleased
 
+- None.
+
+## 0.6.2 - 2026-12-10
+
 - Fix login against Oracle login services that send a cookie for a domain the host does
   not belong to. The MTE2 login service sends a load-balancer route cookie
   (`X-Oracle-BMC-LBS-Route`) scoped to another Oracle domain, and `sts auth login`
